@@ -17,6 +17,20 @@ Current `ParseStatus.SUCCESS` means parsing succeeded, not trading profit. Curre
 outcome states require explicit compatibility/migration. Do not silently replace enums
 or equate status labels with analytical results.
 
+The current Biquote observer records the first fresh sampled quote at/through entry,
+stop, and target levels for configured symbols. These are quote observations, not fills
+or terminal outcomes; market entries are stored as reference quotes, and entry/exit
+levels observed in the same sample are marked ambiguous. No pips, PnL, or closed status
+is inferred. Biquote does not provide integrated historical quotes, so observations are
+prospective and cannot reconstruct missed levels or downtime.
+
+The progress display uses a fresh Biquote midpoint in blue until an entry sample
+is observed (not proof that no trigger occurred). It then compares the current
+BUY bid or SELL ask with the first observed entry quote; green means movement
+toward targets, red toward the stop. Equal-time entry samples use the lowest
+entry sequence. Market entries use a reference quote, not an assumed fill.
+No direction is shown for stale quotes, terminal signals, or mismatched feeds.
+
 ## Eligibility and Revision Timing
 
 A signal is eligible only after publication and availability under the declared replay

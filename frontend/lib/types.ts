@@ -21,6 +21,66 @@ export interface Signal {
   channel_name?: string | null;
   category: 'crypto' | 'cfds';
   message_type_id?: number;
+  quote_observations: SignalQuoteObservation[];
+}
+
+export interface SignalQuoteObservation {
+  id: number;
+  level_type: 'ENTRY_REFERENCE' | 'ENTRY_TRIGGER' | 'STOP_LOSS' | 'TAKE_PROFIT';
+  sequence: number;
+  level_price: number;
+  observed_price: number;
+  quote_side: 'bid' | 'ask';
+  source: string;
+  provider: string;
+  quote_timestamp: string;
+  fetched_at: string;
+  classification: 'observed' | 'ambiguous' | 'reference_only';
+}
+
+export interface SignalQuoteProgress {
+  signal_id: number;
+  state: 'unavailable' | 'awaiting_observation' | 'favorable' | 'unfavorable' | 'flat';
+  reason: string;
+  price: number | null;
+  price_side: 'bid' | 'ask' | 'midpoint' | null;
+  timestamp: string | null;
+  provider: string | null;
+  source: string | null;
+  entry_sequence: number | null;
+  entry_price: number | null;
+  entry_kind: 'trigger' | 'reference' | null;
+}
+
+export interface HistoricalSignalEvaluation {
+  signal_id: number;
+  algorithm_version: string;
+  provider: string;
+  provider_symbol: string;
+  price_basis: string;
+  start: string;
+  end: string;
+  horizon_end: string;
+  generated_at: string;
+  snapshot_hash: string;
+  tick_count: number;
+  first_tick_at: string | null;
+  last_tick_at: string | null;
+  interval_count: number;
+  empty_intervals: number;
+  gaps_over_five_minutes: number;
+  coverage: 'unverified';
+  entries: {
+    sequence: number;
+    requested_entry: number;
+    entry_at: string | null;
+    entry_quote: number | null;
+    first_level: 'TP1' | 'SL' | 'BOTH' | null;
+    first_level_at: string | null;
+    first_level_quote: number | null;
+    ambiguous: boolean;
+  }[];
+  assumptions: string;
 }
 
 export interface MarketSymbol {

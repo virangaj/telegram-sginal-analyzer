@@ -153,6 +153,11 @@ cp .env.example .env
 python -m uvicorn app.main:app --reload
 ```
 
+For the optional Dukascopy XAUUSD historical comparison, install Node.js 20 or
+newer and run `npm ci` in `backend/market-data`. Docker builds install this
+dependency automatically. Current Biquote quotes and Dukascopy history are
+separate feeds; historical results are provisional, not executed trades.
+
 ### Frontend Setup
 
 ```bash

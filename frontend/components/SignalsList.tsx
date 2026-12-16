@@ -4,7 +4,9 @@
 
 import React from 'react';
 import { Pencil, Send, Trash2 } from 'lucide-react';
-import { Signal } from '@/lib/types';
+import { Signal, SignalQuoteProgress } from '@/lib/types';
+import { SignalProgressTrack } from '@/components/SignalProgressTrack';
+import { HistoricalSignalEvaluation } from '@/components/HistoricalSignalEvaluation';
 
 const priceFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 8, useGrouping: false });
 
@@ -36,6 +38,7 @@ interface SignalsListProps {
   signals: Signal[];
   isLoading?: boolean;
   error?: string | null;
+  quoteProgress?: Record<number, SignalQuoteProgress>;
   onSignalClick?: (signal: Signal) => void;
   onEditSignal?: (signal: Signal) => void;
   onDeleteSignal?: (signal: Signal) => void;
@@ -46,6 +49,7 @@ export const SignalsList: React.FC<SignalsListProps> = ({
   signals,
   isLoading = false,
   error = null,
+  quoteProgress = {},
   onSignalClick,
   onEditSignal,
   onDeleteSignal,
@@ -79,7 +83,7 @@ export const SignalsList: React.FC<SignalsListProps> = ({
   return (
     <div role="region" aria-label="Signals table" tabIndex={0} className="theme-band max-w-full overflow-x-auto border-y focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--glass-accent)]">
       <table className="w-full min-w-[1050px] border-collapse text-left text-sm">
-        <caption className="sr-only">Trading signals with entry prices, stop loss, take profits, planned reward-to-risk, stored status, and source channel</caption>
+        <caption className="sr-only">Trading signals with price levels, sampled quote observations, planned reward-to-risk, stored status, and source channel</caption>
         <thead className="theme-table-head text-xs text-slate-300">
           <tr>
             <th scope="col" className="px-4 py-3 font-medium">Signal No.</th>
@@ -97,7 +101,8 @@ export const SignalsList: React.FC<SignalsListProps> = ({
         </thead>
         <tbody>
           {signals.map((signal) => (
-            <tr key={signal.id} className="theme-table-row border-t align-top transition-colors">
+            <React.Fragment key={signal.id}>
+            <tr className="theme-table-row border-t align-top transition-colors">
               <td className="px-4 py-4 font-mono text-slate-300">#{signal.id}</td>
               <th scope="row" className="px-4 py-4 font-normal">
                 {onSignalClick ? <button type="button" onClick={() => onSignalClick(signal)} className="font-semibold text-sky-200 hover:underline">{signal.symbol}</button> : <span className="font-semibold text-white">{signal.symbol}</span>}
@@ -117,6 +122,16 @@ export const SignalsList: React.FC<SignalsListProps> = ({
                 {onDeleteSignal && <button type="button" title="Delete signal" aria-label={`Delete signal ${signal.id}`} onClick={() => onDeleteSignal(signal)} className="glass-icon-button flex h-9 w-9 shrink-0 items-center justify-center !text-red-300"><Trash2 size={16} /></button>}
               </div></td>
             </tr>
+            <tr className="theme-table-row border-t transition-colors">
+              <td colSpan={11} className="px-4 pb-4 pt-3">
+                <div className="grid gap-2 md:grid-cols-[140px_minmax(0,1fr)] md:items-center">
+                  <p className="text-xs font-medium text-slate-300">Quote observations</p>
+                  <SignalProgressTrack signal={signal} progress={quoteProgress[signal.id]} />
+                </div>
+                <HistoricalSignalEvaluation signal={signal} />
+              </td>
+            </tr>
+            </React.Fragment>
           ))}
         </tbody>
       </table>

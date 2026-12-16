@@ -12,6 +12,7 @@ from app.config import settings
 from app.database.base import init_db
 from app.telegram.listener import get_telegram_listener, MessageProcessor
 from app.parsers.implementations import init_parsers
+from app.services.signal_quote_observer import run_signal_quote_observer
 
 # Import API routes
 from app.api.routes import signals, channels, message_types, telegram_auth, market
@@ -60,6 +61,9 @@ async def lifespan(app: FastAPI):
     telegram_start_task = None
     if settings.enable_telegram_listener:
         telegram_start_task = asyncio.create_task(_connect_telegram_in_background())
+    quote_observer_task = asyncio.create_task(
+        run_signal_quote_observer(market.get_market_provider())
+    )
     
     logger.info("Application startup complete")
     
@@ -70,6 +74,9 @@ async def lifespan(app: FastAPI):
     if telegram_start_task and not telegram_start_task.done():
         telegram_start_task.cancel()
         await asyncio.gather(telegram_start_task, return_exceptions=True)
+    if not quote_observer_task.done():
+        quote_observer_task.cancel()
+        await asyncio.gather(quote_observer_task, return_exceptions=True)
     if telegram_listener.client:
         await telegram_listener.disconnect()
     await market.close_market_provider()

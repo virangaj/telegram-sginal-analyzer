@@ -7,7 +7,7 @@ import json
 import math
 from typing import Optional
 from datetime import datetime, timezone
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from sqlalchemy import func, select, delete, inspect, Table, MetaData
 
 from app.parsers.base import NormalizedSignal
@@ -15,7 +15,8 @@ from app.parsers.registry import get_registry
 from app.database.models import (
     Signal, Message, Channel, SignalMessageType, SignalEntry,
     SignalTakeProfit, ParseStatus, SignalStatus, Analysis, AnalysisRun,
-    MarketAnalysis, Trade, TradeSetup, TradeSetupEntry, TradeSetupTarget
+    MarketAnalysis, Trade, TradeSetup, TradeSetupEntry, TradeSetupTarget,
+    SignalQuoteObservation, SignalHistoricalEvaluation,
 )
 
 logger = logging.getLogger(__name__)
@@ -42,7 +43,7 @@ class SignalService:
             signal_ids = signal_ids.where(Signal.id == signal_id)
         try:
             SignalService._clear_analysis(db, signal_ids)
-            for model in (Trade, SignalEntry, SignalTakeProfit):
+            for model in (Trade, SignalEntry, SignalTakeProfit, SignalQuoteObservation, SignalHistoricalEvaluation):
                 db.execute(delete(model).where(model.signal_id.in_(signal_ids)), execution_options={"synchronize_session": False})
             result = db.execute(delete(Signal).where(Signal.id.in_(signal_ids)), execution_options={"synchronize_session": False})
             db.commit()
@@ -61,6 +62,8 @@ class SignalService:
             raise ValueError("Provide at least one update; required price and instrument fields cannot be null")
         if db.query(Trade.id).filter(Trade.signal_id == signal_id).first():
             raise ValueError("Signals with trade records cannot be edited; preserve execution history")
+        if db.query(SignalQuoteObservation.id).filter(SignalQuoteObservation.signal_id == signal_id).first():
+            raise ValueError("Signals with quote observations cannot be edited; preserve observation history")
         original = json.loads(signal.normalized_json)
         current = dict(original)
         current.update(
@@ -282,7 +285,11 @@ class SignalService:
         limit: int = 10
     ) -> list[Signal]:
         """Get latest signals"""
-        query = db.query(Signal).order_by(Signal.created_at.desc())
+        query = db.query(Signal).options(
+            selectinload(Signal.entries),
+            selectinload(Signal.take_profits),
+            selectinload(Signal.quote_observations),
+        ).order_by(Signal.created_at.desc())
         
         if symbol:
             query = query.filter(Signal.symbol == symbol)

@@ -1,0 +1,11 @@
+{
+  "name": "signal-analyzer-market-data",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "dukascopy-node": "1.52.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

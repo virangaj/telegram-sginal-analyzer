@@ -3,6 +3,25 @@
 Status: implementation specification, not an existing replay engine. Follow
 [architecture rules](../ARCHITECTURE.md) and [lifecycle semantics](signal-lifecycle.md).
 
+The current prospective Biquote observer is not a replay engine: it persists first
+sampled quotes at/through levels, but does not establish fills, continuous coverage,
+terminal outcomes, execution costs, or historical performance.
+
+The on-demand Dukascopy XAUUSD comparison checks each listed entry independently
+from the later of source timestamp and signal creation, up to seven days or now.
+BUY entries use ask and exits use bid; SELL entries use bid and exits use ask.
+MARKET uses the first returned quote as a reference; LIMIT and STOP use the
+trigger conventions below. It compares TP1 against SL only, marking same-timestamp
+ordering ambiguous. Manually edited and terminal signals are rejected because
+their full lifecycle timing is unavailable.
+
+Results describe only returned historical ticks, whose coverage is unverified.
+Empty hours and gaps may include outages as well as market closures; they cannot
+prove that a level was untouched. These are hypothetical observations, not fills,
+accuracy scores, pips, or profit. Spread is reflected only by the quoted bid/ask;
+fees, slippage, cancellations, revisions, and feed availability are not verified.
+The comparison is separate from Biquote's prospective observations.
+
 ## Information Set and Reproducibility
 
 For decision time T, select only signal revisions and prices/features available by T.

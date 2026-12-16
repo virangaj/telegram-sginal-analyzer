@@ -3,7 +3,7 @@
  */
 
 import axios, { AxiosInstance } from 'axios';
-import { EconomicCalendarResponse, MarketSymbol } from './types';
+import { EconomicCalendarResponse, HistoricalSignalEvaluation, MarketSymbol, SignalQuoteProgress } from './types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -33,6 +33,21 @@ class ApiClient {
 
   async getSignal(id: number) {
     return this.client.get(`/api/signals/${id}`);
+  }
+
+  async getSignalQuoteProgress(category: 'crypto' | 'cfds') {
+    return this.client.get<SignalQuoteProgress[]>('/api/signals/quote-progress', {
+      params: { category, limit: 10 },
+      timeout: 15000,
+    });
+  }
+
+  async getHistoricalEvaluation(id: number) {
+    return this.client.get<HistoricalSignalEvaluation | null>(`/api/signals/${id}/historical-evaluation`);
+  }
+
+  async runHistoricalEvaluation(id: number) {
+    return this.client.post<HistoricalSignalEvaluation>(`/api/signals/${id}/historical-evaluation`, null, { timeout: 250000 });
   }
 
   async updateSignal(id: number, data: {

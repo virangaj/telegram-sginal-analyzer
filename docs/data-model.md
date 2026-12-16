@@ -11,6 +11,25 @@ SL/TP through related tables and normalized JSON. `Channel` holds enabled select
 establish a working provider, replay, or context pipeline. Current floats, naive UTC
 defaults, and required SL do not yet satisfy all contracts below.
 
+`SignalQuoteObservation` stores one first qualifying live Biquote sample per signal
+level, including bid/ask side, provider/source, quote and fetch timestamps, and whether
+the sample is observed, ambiguous, or only a market-reference quote. It is not an
+execution/outcome record and has no historical replay or pips calculation. The additive
+table is created by the existing `Base.metadata.create_all` startup path; this does not
+migrate existing columns.
+
+`GET /api/signals/quote-progress` provides the current sampled-quote display
+state for recent signals in a category. It includes the source, timestamp,
+price side and first observed entry reference; it is not a fill or P&L result.
+
+`SignalHistoricalEvaluation` stores provisional Dukascopy comparisons with an
+algorithm version, input hash, returned-tick snapshot hash, observation window,
+coverage warnings, and per-entry results. The guarded POST
+`/api/signals/{id}/historical-evaluation` runs a comparison; GET returns the
+latest matching input or null. Existing startup creates this additive table but
+does not migrate existing columns. The stored tick hash identifies the returned
+snapshot; individual ticks are not persisted.
+
 Prefer additive adapters and migrations over replacing working models. Establish Alembic
 baseline/backfills before changing persistent columns. Keep current IDs and API consumers
 compatible; SQLAlchemy stores enum member names by default, while API values may differ.

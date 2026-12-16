@@ -4,7 +4,7 @@ API schemas for request/response validation
 
 from typing import Optional, List, Literal, Annotated
 from pydantic import BaseModel, Field, ConfigDict
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 PositivePrice = Annotated[float, Field(gt=0, allow_inf_nan=False)]
@@ -99,6 +99,89 @@ class ChannelSchema(BaseModel):
         from_attributes = True
 
 
+class SignalQuoteObservationSchema(BaseModel):
+    id: int
+    level_type: Literal["ENTRY_REFERENCE", "ENTRY_TRIGGER", "STOP_LOSS", "TAKE_PROFIT"]
+    sequence: int
+    level_price: float
+    observed_price: float
+    quote_side: Literal["bid", "ask"]
+    source: str
+    provider: str
+    quote_timestamp: datetime
+    fetched_at: datetime
+    classification: Literal["observed", "ambiguous", "reference_only"]
+
+    @classmethod
+    def from_model(cls, observation):
+        quote_timestamp = observation.quote_timestamp
+        fetched_at = observation.fetched_at
+        if quote_timestamp.tzinfo is None:
+            quote_timestamp = quote_timestamp.replace(tzinfo=timezone.utc)
+        if fetched_at.tzinfo is None:
+            fetched_at = fetched_at.replace(tzinfo=timezone.utc)
+        return cls(
+            id=observation.id,
+            level_type=observation.level_type,
+            sequence=observation.sequence,
+            level_price=observation.level_price,
+            observed_price=observation.observed_price,
+            quote_side=observation.quote_side,
+            source=observation.source,
+            provider=observation.provider,
+            quote_timestamp=quote_timestamp,
+            fetched_at=fetched_at,
+            classification=observation.classification,
+        )
+
+
+class SignalQuoteProgressSchema(BaseModel):
+    signal_id: int
+    state: Literal["unavailable", "awaiting_observation", "favorable", "unfavorable", "flat"]
+    reason: str
+    price: Optional[float]
+    price_side: Optional[Literal["bid", "ask", "midpoint"]]
+    timestamp: Optional[datetime]
+    provider: Optional[str]
+    source: Optional[str]
+    entry_sequence: Optional[int]
+    entry_price: Optional[float]
+    entry_kind: Optional[Literal["trigger", "reference"]]
+
+
+class HistoricalEntryComparisonSchema(BaseModel):
+    sequence: int
+    requested_entry: float
+    entry_at: Optional[datetime]
+    entry_quote: Optional[float]
+    first_level: Optional[Literal["TP1", "SL", "BOTH"]]
+    first_level_at: Optional[datetime]
+    first_level_quote: Optional[float]
+    ambiguous: bool
+
+
+class HistoricalSignalEvaluationSchema(BaseModel):
+    signal_id: int
+    algorithm_version: str
+    provider: str
+    provider_symbol: str
+    price_basis: str
+    start: datetime
+    end: datetime
+    horizon_end: datetime
+    generated_at: datetime
+    snapshot_hash: str
+    tick_count: int
+    first_tick_at: Optional[datetime]
+    last_tick_at: Optional[datetime]
+    interval_count: int
+    empty_intervals: int
+    gaps_over_five_minutes: int
+    coverage: Literal["unverified"]
+    entries: List[HistoricalEntryComparisonSchema]
+    assumptions: str
+
+
 class SignalSchema(BaseModel):
     """Schema for signals"""
     
@@ -116,6 +199,7 @@ class SignalSchema(BaseModel):
     take_profits: List[float]
     confidence: Optional[float]
     status: str
+    quote_observations: List[SignalQuoteObservationSchema] = Field(default_factory=list)
     raw_signal_type: Optional[str]
     normalized_json: str
     created_at: datetime
@@ -142,6 +226,13 @@ def signal_to_schema(signal) -> "SignalSchema":
         take_profits=[tp.price for tp in sorted(signal.take_profits, key=lambda tp: tp.sequence)],
         confidence=signal.confidence,
         status=signal.status.value if hasattr(signal.status, "value") else signal.status,
+        quote_observations=[
+            SignalQuoteObservationSchema.from_model(observation)
+            for observation in sorted(
+                signal.quote_observations,
+                key=lambda item: (item.quote_timestamp, item.id),
+            )
+        ],
         raw_signal_type=signal.raw_signal_type,
         normalized_json=signal.normalized_json,
         created_at=signal.created_at,

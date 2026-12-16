@@ -11,6 +11,7 @@ import { useAppStore } from '@/lib/store';
 import { apiClient } from '@/lib/api';
 import { SignalManagementDialog, SignalAction, SignalPrices } from '@/components/SignalManagementDialog';
 import { MarketQuoteStrip } from '@/components/MarketQuoteStrip';
+import { SignalQuoteProgress } from '@/lib/types';
 
 export default function Home() {
   const router = useRouter();
@@ -19,6 +20,7 @@ export default function Home() {
     useAppStore();
   const [action, setAction] = useState<SignalAction | null>(null);
   const [notice, setNotice] = useState('');
+  const [quoteProgress, setQuoteProgress] = useState<Record<number, SignalQuoteProgress>>({});
   const pollPaused = useRef(false);
   const requestVersion = useRef(0);
   pollPaused.current = action !== null;
@@ -73,6 +75,27 @@ export default function Home() {
     };
   }, [category, setSignals, setLoading, setError]);
 
+  useEffect(() => {
+    let active = true;
+    let inFlight = false;
+    setQuoteProgress({});
+    const loadProgress = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const { data } = await apiClient.getSignalQuoteProgress(category);
+        if (active) setQuoteProgress(Object.fromEntries(data.map((item) => [item.signal_id, item])));
+      } catch {
+        if (active) setQuoteProgress({});
+      } finally {
+        inFlight = false;
+      }
+    };
+    void loadProgress();
+    const interval = setInterval(loadProgress, 5000);
+    return () => { active = false; clearInterval(interval); };
+  }, [category]);
+
   return (
     <Layout title={`${category === 'crypto' ? 'Crypto' : 'CFDs'} - Signal Analyzer`}>
       <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(280px,320px)_minmax(0,1fr)] lg:items-start">
@@ -95,6 +118,7 @@ export default function Home() {
             signals={signals}
             isLoading={loading}
             error={error}
+            quoteProgress={quoteProgress}
             onEditSignal={(signal) => setAction({ kind: 'edit', signal })}
             onDeleteSignal={(signal) => setAction({ kind: 'delete', signal })}
             onSendSignal={(signal) => setAction({ kind: 'send', signal })}

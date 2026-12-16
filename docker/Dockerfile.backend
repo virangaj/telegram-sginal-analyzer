@@ -1,3 +1,8 @@
+FROM node:22-bookworm-slim AS market-data-deps
+WORKDIR /market-data
+COPY backend/market-data/package*.json ./
+RUN npm ci --omit=dev --ignore-scripts
+
 FROM python:3.11-slim
 
 WORKDIR /app
@@ -15,6 +20,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy application code
 COPY backend/ .
+COPY --from=market-data-deps /usr/local/bin/node /usr/local/bin/node
+COPY --from=market-data-deps /market-data/node_modules /app/market-data/node_modules
 
 # Set working directory to backend
 WORKDIR /app

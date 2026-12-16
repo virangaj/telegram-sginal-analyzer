@@ -130,6 +130,7 @@ class Signal(Base):
     take_profits = relationship("SignalTakeProfit", back_populates="signal", cascade="all, delete-orphan")
     analyses = relationship("Analysis", back_populates="signal", cascade="all, delete-orphan")
     trades = relationship("Trade", back_populates="signal")
+    quote_observations = relationship("SignalQuoteObservation", back_populates="signal", cascade="all, delete-orphan")
 
 
 class TelegramPublication(Base):
@@ -181,6 +182,48 @@ class SignalTakeProfit(Base):
     
     # Relationships
     signal = relationship("Signal", back_populates="take_profits")
+
+
+class SignalQuoteObservation(Base):
+    """First fresh quote sample observed at or beyond a signal level."""
+
+    __tablename__ = "signal_quote_observations"
+
+    id = Column(Integer, primary_key=True)
+    signal_id = Column(Integer, ForeignKey("signals.id"), nullable=False, index=True)
+    level_type = Column(String, nullable=False)  # ENTRY_REFERENCE, ENTRY_TRIGGER, STOP_LOSS, TAKE_PROFIT
+    sequence = Column(Integer, nullable=False)
+    level_price = Column(Float, nullable=False)
+    observed_price = Column(Float, nullable=False)
+    quote_side = Column(String, nullable=False)  # bid or ask
+    source = Column(String, nullable=False)
+    provider = Column(String, nullable=False)
+    quote_timestamp = Column(DateTime(timezone=True), nullable=False)
+    fetched_at = Column(DateTime(timezone=True), nullable=False)
+    classification = Column(String, nullable=False, default="observed")
+
+    signal = relationship("Signal", back_populates="quote_observations")
+
+    __table_args__ = (
+        UniqueConstraint("signal_id", "level_type", "sequence", name="uq_signal_quote_observation_level"),
+    )
+
+
+class SignalHistoricalEvaluation(Base):
+    """Immutable historical comparison identified by inputs and data snapshot hash."""
+
+    __tablename__ = "signal_historical_evaluations"
+
+    id = Column(Integer, primary_key=True)
+    signal_id = Column(Integer, ForeignKey("signals.id"), nullable=False, index=True)
+    input_hash = Column(String(64), nullable=False)
+    snapshot_hash = Column(String(64), nullable=False)
+    result_json = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("signal_id", "input_hash", "snapshot_hash", name="uq_signal_historical_evaluation"),
+    )
 
 
 class Analysis(Base):
